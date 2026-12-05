@@ -41,7 +41,28 @@ jobs:
 
       - name: Check JMA updates and refresh records
         run: |
-          python updater/check_rank_updates.py --execute
+          MAX_ATTEMPTS=6
+          RETRY_INTERVAL=600
+
+          for ((attempt=1; attempt<=MAX_ATTEMPTS; attempt++)); do
+            echo "========================================"
+            echo "Attempt ${attempt}/${MAX_ATTEMPTS}"
+            echo "========================================"
+
+            if python -u updater/check_rank_updates.py --execute; then
+              echo "Update completed successfully."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Update failed."
+              echo "Retrying in ${RETRY_INTERVAL} seconds..."
+              sleep "$RETRY_INTERVAL"
+            fi
+          done
+
+          echo "All update attempts failed."
+          exit 1
 
       - name: Commit updated data
         run: |
