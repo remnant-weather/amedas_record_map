@@ -15,6 +15,7 @@ permissions:
 concurrency:
   group: amedas-record-update
   cancel-in-progress: false
+  queue: max
 
 jobs:
   update:
@@ -63,6 +64,9 @@ jobs:
 
           echo "All update attempts failed."
           exit 1
+
+      - name: Update timestamp
+        run: python updater/update_timestamp.py
 
       - name: Commit updated data
         run: |

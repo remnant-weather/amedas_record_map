@@ -15,6 +15,9 @@ const OPENFREEMAP_STYLE =
 const DATA_UPDATED_AT =
   "2026年12月5日";
 
+const DATA_REFRESHED_AT =
+  "";
+
 const RECORD_TYPES = {
   tmax_high: {
     fileName: "highest_records.geojson",
@@ -188,7 +191,7 @@ const periodSelect =
   );
 
 dataUpdateDate.textContent =
-  `データ更新日：${DATA_UPDATED_AT}`;
+  `データ更新日時：${DATA_REFRESHED_AT || DATA_UPDATED_AT}`;
 
 
 /* =========================================================

@@ -1,0 +1,141 @@
+name: Update Monthly and Annual AMeDAS Records
+
+on:
+  workflow_dispatch:
+
+  schedule:
+    - cron: "17 9 1 * *"
+      timezone: "Asia/Tokyo"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: amedas-record-update
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Fetch monthly and annual records
+        run: |
+          python -u - <<'PY'
+          import sys
+          import time
+          import subprocess
+          from datetime import datetime, timedelta
+          from zoneinfo import ZoneInfo
+
+          today = datetime.now(
+              ZoneInfo("Asia/Tokyo")
+          ).date()
+
+          previous_month = (
+              today.replace(day=1)
+              - timedelta(days=1)
+          )
+
+          month = previous_month.month
+
+          tasks = [
+              ("e", month),
+              ("e", 0),
+              ("f", month),
+              ("f", 0),
+          ]
+
+          if month == 12:
+              tasks.extend([
+                  ("g", 0),
+                  ("h", 0),
+              ])
+
+          print("========================================")
+          print("月・年平均気温の極値を更新します")
+          print(f"対象年月: {previous_month.year}年{month}月")
+          print(f"実行回数: {len(tasks)}")
+          print("========================================")
+
+          for i, (record, month) in enumerate(tasks, 1):
+
+              print()
+              print("========================================")
+              print(f"[{i}/{len(tasks)}]")
+              print(f"観測項目: {record}")
+              print(f"対象月: {month}")
+              print("========================================")
+
+              subprocess.run(
+                  [
+                      sys.executable,
+                      "-u",
+                      "updater/fetch_records.py",
+                      "--record", record,
+                      "--month", str(month),
+                  ],
+                  check=True,
+              )
+
+              if i < len(tasks):
+                  print("次の取得まで30秒休止します...")
+                  time.sleep(30)
+
+          print()
+          print("すべての取得が完了しました")
+          PY
+
+      - name: Update timestamp
+        run: python updater/update_timestamp.py
+
+      - name: Commit updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add script.js record_data/
+
+          if git diff --cached --quiet; then
+            echo "No data changes to commit."
+          else
+            git commit -m "Update monthly and annual AMeDAS records"
+            git push origin main
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: "."
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
