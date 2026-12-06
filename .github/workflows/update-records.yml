@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
   schedule:
-    - cron: "0 6 * * *"
+    - cron: "15 6 * * *"
       timezone: "Asia/Tokyo"
 
 permissions:
@@ -28,6 +28,9 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -79,8 +82,33 @@ jobs:
             echo "No data changes to commit."
           else
             git commit -m "Update AMeDAS records"
-            git push
           fi
+
+          MAX_ATTEMPTS=5
+          RETRY_INTERVAL=10
+
+          for ((attempt=1; attempt<=MAX_ATTEMPTS; attempt++)); do
+            echo "Push attempt ${attempt}/${MAX_ATTEMPTS}"
+
+            if ! git pull --rebase origin main; then
+              echo "Failed to integrate remote changes."
+              git rebase --abort || true
+              exit 1
+            fi
+
+            if git push origin main; then
+              echo "Push completed successfully."
+              exit 0
+            fi
+
+            if [ "$attempt" -lt "$MAX_ATTEMPTS" ]; then
+              echo "Retrying in ${RETRY_INTERVAL} seconds..."
+              sleep "$RETRY_INTERVAL"
+            fi
+          done
+
+          echo "All push attempts failed."
+          exit 1
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
