@@ -3,10 +3,6 @@ name: Update AMeDAS Records
 on:
   workflow_dispatch:
 
-  schedule:
-    - cron: "15 6 * * *"
-      timezone: "Asia/Tokyo"
-
 permissions:
   contents: write
   pages: write
