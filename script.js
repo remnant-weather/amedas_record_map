@@ -13,10 +13,10 @@ const OPENFREEMAP_STYLE =
   "https://tiles.openfreemap.org/styles/bright";
 
 const DATA_UPDATED_AT =
-  "2026年12月13日";
+  "2026年12月14日";
 
 const DATA_REFRESHED_AT =
-  "2026年12月13日 06時15分";
+  "2026年12月14日 06時11分";
 
 const RECORD_TYPES = {
   tmax_high: {
